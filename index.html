@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f4f7f6; padding-top: 20px; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", sans-serif; }
+    .search-box { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 25px; }
+    .appliance-selector { max-height: 200px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 8px; padding: 10px; background: #fff; }
+    .result-card { background: white; border-radius: 10px; padding: 15px; margin-bottom: 12px; border: 1px solid #e0e0e0; transition: 0.2s; }
+    .result-card:hover { border-color: #007bff; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .badge-spec { font-size: 0.85em; background: #f8f9fa; color: #666; padding: 4px 8px; border-radius: 4px; border: 1px solid #ddd; margin-right: 5px; }
+    .price-tag { color: #e44d26; font-weight: bold; font-size: 1.1em; }
+    .btn-amazon { background-color: #ff9900; color: white; border: none; }
+    .btn-amazon:hover { background-color: #e68a00; color: white; }
+    .btn-rakuten { background-color: #bf0000; color: white; border: none; }
+    .btn-rakuten:hover { background-color: #a00000; color: white; }
+    .recom-banner { background: #e7f3ff; border-left: 4px solid #007bff; padding: 10px; margin-bottom: 15px; font-size: 0.9em; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="text-center mb-4">
+    <h3 class="fw-bold">⚡ ポータブル電源 スマート診断</h3>
+    <p class="text-muted small">使用したい家電を選ぶだけで、最適な電源を提案します</p>
+  </div>
+
+  <!-- ステップ1: 家電選択 -->
+  <div class="search-box">
+    <h6 class="fw-bold mb-2">1. 使用する家電を選択（複数可）</h6>
+    <div class="appliance-selector mb-3" id="applianceList">
+      <!-- JSで動的に生成 -->
+      <? if (applianceData.length === 0) { ?>
+        <p class="text-muted small">家電マスタが空です</p>
+      <? } else { ?>
+        <? applianceData.forEach((app, i) => { ?>
+          <div class="form-check small">
+            <input class="form-check-input appliance-check" type="checkbox" value="<?= app.wattage ?>" id="app_<?= i ?>" onchange="calcRequiredSpecs()">
+            <label class="form-check-label" for="app_<?= i ?>">
+              <?= app.name ?> <span class="text-muted">(<?= app.wattage ?>W)</span>
+            </label>
+          </div>
+        <? }); ?>
+      <? } ?>
+    </div>
+
+    <div id="recomInfo" class="recom-banner d-none">
+      <strong>計算結果:</strong> 合計消費電力 <span id="totalW">0</span>W <br>
+      <span class="text-primary fw-bold">→ 定格出力 <span id="recomOut"></span>W以上 / 容量 <span id="recomCap"></span>Wh以上</span> を推奨します
+    </div>
+
+    <h6 class="fw-bold mb-2">2. 条件を微調整</h6>
+    <div class="row g-2">
+      <div class="col-6 col-md-4">
+        <label class="small fw-bold">容量 (Wh)</label>
+        <select id="capacity" class="form-select form-select-sm" onchange="startSearch()">
+          <option>選択してください</option>
+          <option>1000未満</option>
+          <option>1000以上</option>
+          <option>2000以上</option>
+          <option>3000以上</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="small fw-bold">定格出力 (W)</label>
+        <select id="output" class="form-select form-select-sm" onchange="startSearch()">
+          <option>選択してください</option>
+          <option>600以上</option>
+          <option>1200以上</option>
+          <option>1500以上</option>
+          <option>2000以上</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="small fw-bold">重量 (kg)</label>
+        <select id="weight" class="form-select form-select-sm" onchange="startSearch()">
+          <option>選択してください</option><option>5kg未満</option><option>5-13kg</option><option>13kg以上</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="small fw-bold">動作音 (dB)</label>
+        <select id="noise" class="form-select form-select-sm" onchange="startSearch()">
+          <option>選択してください</option><option>35dB未満(静か)</option><option>50dB未満(標準)</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="small fw-bold">LEDライト</label>
+        <select id="led" class="form-select form-select-sm" onchange="startSearch()">
+          <option>選択してください</option><option>必要</option><option>不要</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="small fw-bold">チャイルドロック</label>
+        <select id="lock" class="form-select form-select-sm" onchange="startSearch()">
+          <option>選択してください</option><option>必要</option><option>不要</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="results-count" class="small mb-2 text-end text-muted"></div>
+  <div id="results"></div>
+</div>
+
+<script>
+window.onload = startSearch;
+
+/**
+ * 家電の選択に基づき、必要なスペックを計算しセレクトボックスを自動設定する
+ */
+function calcRequiredSpecs() {
+  const checks = document.querySelectorAll('.appliance-check:checked');
+  let totalW = 0;
+  checks.forEach(c => { totalW += parseFloat(c.value); });
+
+  const infoDiv = document.getElementById('recomInfo');
+  if (totalW > 0) {
+    infoDiv.classList.remove('d-none');
+    document.getElementById('totalW').innerText = totalW;
+    
+    // 推奨出力: 合計Wの1.2倍（起動電力バッファ）
+    const recomOut = Math.ceil(totalW * 1.2);
+    // 推奨容量: 合計Wで1時間使用すると仮定
+    const recomCap = totalW; 
+    
+    document.getElementById('recomOut').innerText = recomOut;
+    document.getElementById('recomCap').innerText = recomCap;
+
+    // 定格出力セレクトボックスの自動選択
+    const outSel = document.getElementById('output');
+    if (recomOut >= 2000) outSel.value = "2000以上";
+    else if (recomOut >= 1500) outSel.value = "1500以上";
+    else if (recomOut >= 1200) outSel.value = "1200以上";
+    else if (recomOut >= 600) outSel.value = "600以上";
+
+    // 容量セレクトボックスの自動選択
+    const capSel = document.getElementById('capacity');
+    if (recomCap >= 3000) capSel.value = "3000以上";
+    else if (recomCap >= 2000) capSel.value = "2000以上";
+    else if (recomCap >= 1000) capSel.value = "1000以上";
+  } else {
+    infoDiv.classList.add('d-none');
+  }
+  
+  startSearch(); // 変更後に自動再検索
+}
+
+function startSearch() {
+  const resultsDiv = document.getElementById('results');
+  resultsDiv.innerHTML = '<div class="text-center p-4"><div class="spinner-border spinner-border-sm text-primary"></div></div>';
+
+  const criteria = {
+    capacity: document.getElementById('capacity').value,
+    output: document.getElementById('output').value,
+    weight: document.getElementById('weight').value,
+    noise: document.getElementById('noise').value,
+    led: document.getElementById('led').value,
+    lock: document.getElementById('lock').value
+  };
+
+  google.script.run.withSuccessHandler(showResults).searchProducts(criteria);
+}
+
+function showResults(data) {
+  const resultsDiv = document.getElementById('results');
+  const countDiv = document.getElementById('results-count');
+  resultsDiv.innerHTML = '';
+  countDiv.innerText = `${data.length} 件見つかりました`;
+
+  if (data.length === 0) {
+    resultsDiv.innerHTML = '<div class="alert alert-light text-center small border">該当する製品が見つかりませんでした。条件を緩めてみてください。</div>';
+    return;
+  }
+
+  data.forEach(item => {
+    const amazonBtn = item.amazon ? `<a href="${item.amazon}" target="_blank" class="btn btn-sm btn-amazon w-100 mb-1">Amazon</a>` : '';
+    const rakutenBtn = item.rakuten ? `<a href="${item.rakuten}" target="_blank" class="btn btn-sm btn-rakuten w-100">楽天</a>` : '';
+
+    const card = `
+      <div class="result-card shadow-sm">
+        <div class="row align-items-center">
+          <div class="col-8">
+            <div class="small text-muted">${item.maker}</div>
+            <div class="fw-bold mb-1">${item.model}</div>
+            <div class="d-flex flex-wrap">
+              <span class="badge-spec">${item.cap}Wh</span>
+              <span class="badge-spec">${item.out}W</span>
+              <span class="badge-spec">${item.weight}kg</span>
+            </div>
+            <div class="price-tag mt-1">￥${item.price}</div>
+          </div>
+          <div class="col-4">
+            ${amazonBtn}
+            ${rakutenBtn}
+          </div>
+        </div>
+      </div>
+    `;
+    resultsDiv.insertAdjacentHTML('beforeend', card);
+  });
+}
+</script>
+</body>
+</html>
